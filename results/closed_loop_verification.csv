@@ -1,0 +1,22 @@
+Controller,Test,Status
+Thermostat,Simulation completeness,PASS
+Thermostat,All values finite,PASS
+Thermostat,Heating power constraints,PASS
+Thermostat,Nonnegative electrical power,PASS
+Thermostat,Electrical energy consistency,PASS
+Thermostat,Electricity cost consistency,PASS
+Thermostat,Indoor state continuity,PASS
+Thermostat,Envelope state continuity,PASS
+MPC,Simulation completeness,PASS
+MPC,All values finite,PASS
+MPC,Heating power constraints,PASS
+MPC,Nonnegative electrical power,PASS
+MPC,Electrical energy consistency,PASS
+MPC,Electricity cost consistency,PASS
+MPC,Indoor state continuity,PASS
+MPC,Envelope state continuity,PASS
+Both,Identical simulation time,PASS
+Both,Identical outdoor temperature,PASS
+Both,Identical electricity tariff,PASS
+Both,Identical measurement noise,PASS
+Both,Identical initial states,PASS
