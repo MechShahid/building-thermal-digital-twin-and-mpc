@@ -1,4 +1,3 @@
-
 # Building Thermal Digital Twin and Model Predictive Control
 
 A Python-based simulation and control framework for residential heat pump systems, combining reduced-order thermal modelling, Kalman state estimation, parameter identification and economic model predictive control (MPC).
@@ -75,19 +74,13 @@ flowchart LR
 
 The governing energy balance equations are:
 
-$$
-C_a \frac{dT_a}{dt}
-=
-Q_h-\frac{T_a-T_e}{R_{ae}}
-$$
+```math
+C_a \frac{dT_a}{dt} = Q_h-\frac{T_a-T_e}{R_{ae}}
+```
 
-$$
-C_e \frac{dT_e}{dt}
-=
-\frac{T_a-T_e}{R_{ae}}
--
-\frac{T_e-T_o}{R_{eo}}
-$$
+```math
+C_e \frac{dT_e}{dt} = \frac{T_a-T_e}{R_{ae}} - \frac{T_e-T_o}{R_{eo}}
+```
 
 where:
 
@@ -111,29 +104,25 @@ The parameters used in the main demonstrator are:
 
 The thermal models are expressed in continuous state-space form:
 
-$$
+```math
 \dot{x}=Ax+Bu+Ed
-$$
+```
 
-$$
+```math
 y=Hx
-$$
+```
 
 For the 2R2C model:
 
-$$
-x=
-\begin{bmatrix}
-T_a\\
-T_e
-\end{bmatrix}
-$$
+```math
+x= \begin{bmatrix} T_a\\ T_e \end{bmatrix}
+```
 
 The discrete-time formulation is:
 
-$$
+```math
 x_{k+1}=A_dx_k+B_du_k+E_dd_k
-$$
+```
 
 Exact zero-order hold (ZOH) discretization is used in the integrated demonstrator.
 
@@ -147,35 +136,23 @@ The envelope temperature is treated as an unmeasured state.
 
 ### Prediction
 
-$$
-\hat{x}_{k|k-1}
-=
-A_d\hat{x}_{k-1|k-1}
-+B_du_{k-1}
-+E_dd_{k-1}
-$$
+```math
+\hat{x}_{k|k-1} = A_d\hat{x}_{k-1|k-1} +B_du_{k-1} +E_dd_{k-1}
+```
 
-$$
-P_{k|k-1}
-=
-A_dP_{k-1|k-1}A_d^T+Q
-$$
+```math
+P_{k|k-1} = A_dP_{k-1|k-1}A_d^T+Q
+```
 
 ### Measurement Update
 
-$$
-K_k=
-P_{k|k-1}H^T
-(HP_{k|k-1}H^T+R)^{-1}
-$$
+```math
+K_k= P_{k|k-1}H^T (HP_{k|k-1}H^T+R)^{-1}
+```
 
-$$
-\hat{x}_{k|k}
-=
-\hat{x}_{k|k-1}
-+
-K_k(y_k-H\hat{x}_{k|k-1})
-$$
+```math
+\hat{x}_{k|k} = \hat{x}_{k|k-1} + K_k(y_k-H\hat{x}_{k|k-1})
+```
 
 The covariance update uses the Joseph formulation for numerical robustness.
 
@@ -199,17 +176,9 @@ An offline parameter identification framework estimates thermal resistances and 
 
 The identification problem is formulated as constrained nonlinear least squares:
 
-$$
-\theta^*
-=
-\arg\min_{\theta}
-\sum_{k=1}^{N}
-\left(
-T_{a,k}^{meas}
--
-T_{a,k}^{pred}(\theta)
-\right)^2
-$$
+```math
+\theta^* = \arg\min_{\theta} \sum_{k=1}^{N} \left( T_{a,k}^{\mathrm{meas}} - T_{a,k}^{\mathrm{pred}}(\theta) \right)^2
+```
 
 The implementation includes:
 
@@ -239,21 +208,19 @@ The performance map interpolates heating capacity and coefficient of performance
 
 The integrated demonstrator uses nominal COP:
 
-$$
+```math
 COP=\frac{Q_h}{P_{el}}
-$$
+```
 
-$$
+```math
 P_{el}=\frac{Q_h}{COP}
-$$
+```
 
 Electrical energy consumption is calculated as:
 
-$$
-E_{el,k}
-=
-\frac{P_{el,k}\Delta t}{3.6\times10^6}
-$$
+```math
+E_{el,k} = \frac{P_{el,k}\Delta t}{3.6\times10^6}
+```
 
 where electrical power is expressed in watts, time in seconds and energy in kWh.
 
@@ -285,15 +252,9 @@ The MPC predicts future building temperatures over a 24-hour horizon and optimiz
 
 The objective minimizes electricity cost and penalizes thermal comfort violations:
 
-$$
-\min_{q,s}
-\sum_{k=0}^{N-1}
-\left[
-p_k\frac{q_k\Delta t_h}{COP_k}
-+
-\lambda s_k^2
-\right]
-$$
+```math
+\min_{q,s} \sum_{k=0}^{N-1} \left[ p_k\frac{q_k\Delta t_h}{COP_k} + \lambda s_k^2 \right]
+```
 
 where:
 
@@ -306,29 +267,25 @@ where:
 
 Subject to the discrete building dynamics:
 
-$$
-x_{k+1}
-=
-A_dx_k+B_d(1000q_k)+E_dd_k
-$$
+```math
+x_{k+1} = A_dx_k+B_d(1000q_k)+E_dd_k
+```
 
 Heating capacity constraints:
 
-$$
+```math
 0\leq q_k\leq q_{max,k}
-$$
+```
 
 Soft thermal comfort constraints:
 
-$$
-T_{min}-s_k
-\leq T_{a,k+1}
-\leq T_{max}+s_k
-$$
+```math
+T_{min}-s_k \leq T_{a,k+1} \leq T_{max}+s_k
+```
 
-$$
+```math
 s_k\geq0
-$$
+```
 
 With forecast COP and electricity prices treated as known parameters, the optimization is a convex quadratic programming problem.
 
@@ -486,6 +443,8 @@ python -m pip install numpy scipy pandas matplotlib cvxpy osqp
 ```
 
 Run the following commands from the repository root.
+
+**Data prerequisite:** The manufacturer-derived file `data/carrier_30aw015_performance.csv` is currently retained locally pending redistribution review. A fresh clone requires this file before the heat pump simulations can run. The existing demonstration figures and summary reports can be viewed without it.
 
 ### Run the Closed-Loop Simulation
 
