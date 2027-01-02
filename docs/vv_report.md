@@ -1302,3 +1302,38 @@ The project can proceed to M4: Heat Pump Modelling
 without further M3 numerical investigations.
 
 Independent benchmark validation remains pending.
+
+
+---
+
+## Post-review verification and limitations — 2027-01-02
+
+The original thermostat comparison was sensitive to the 15-minute
+control interval and different temperature information available
+to the controllers.
+
+A revised comparison used one-minute thermostat operation,
+shared simulation conditions, an additional filtered thermostat,
+a 0.1 K MPC comfort margin and a flat-price MPC reference.
+
+The revised numerical verification passed all 16 targeted checks
+for both performance datasets.
+
+The original 21 checks are classified as logging and scenario
+consistency checks rather than independent controller or physics
+verification.
+
+### Remaining limitations
+
+- The revised comparison uses a single random seed.
+- The independent review reported potential non-unique 4R3C
+  parameter solutions. The exact alternative solution has not
+  been independently reproduced in this final investigation.
+- The Kalman filter assumes nonzero process covariance while
+  the simulated plant has no process noise.
+- Ideal modulation permits heating requests below physical
+  minimum heat pump output. Compressor cycling losses are absent.
+- Parameter uncertainty estimates are conditional on the adopted
+  initial-state and measurement-noise assumptions.
+
+No additional physical validation or production deployment is claimed.

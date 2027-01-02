@@ -1,0 +1,17 @@
+Controller,Test,Status
+thermostat_raw,Thermal energy balance,PASS
+thermostat_raw,Heat pump performance,PASS
+thermostat_raw,Kalman estimation,PASS
+thermostat_filtered,Thermal energy balance,PASS
+thermostat_filtered,Heat pump performance,PASS
+thermostat_filtered,Kalman estimation,PASS
+mpc,Thermal energy balance,PASS
+mpc,Heat pump performance,PASS
+mpc,Kalman estimation,PASS
+mpc_margin,Thermal energy balance,PASS
+mpc_margin,Heat pump performance,PASS
+mpc_margin,Kalman estimation,PASS
+mpc_margin_flat,Thermal energy balance,PASS
+mpc_margin_flat,Heat pump performance,PASS
+mpc_margin_flat,Kalman estimation,PASS
+mpc_margin,Independent MPC formulation,PASS

@@ -111,10 +111,10 @@ imply physically meaningful or identifiable parameters.
 
 | ID | Verification | Acceptance criterion | Status |
 |---|---|---|---|
-| V16 | Heat pump energy balance | Relative energy imbalance <= 1e-6 | PENDING |
-| V17 | COP prediction | Relative error <= 10% against suitable reference data; provisional | PENDING |
-| V18 | Operating limits | All prescribed capacity and operating constraints satisfied | PENDING |
-| V19 | Actuator mapping | Verified mapping between controller commands and plant inputs; quantitative tolerance TBD | PENDING |
+| V16 | Heat pump energy balance | Relative energy imbalance <= 1e-6 | PARTIAL |
+| V17 | COP prediction | Relative error <= 10% against suitable reference data; provisional | PARTIAL |
+| V18 | Operating limits | All prescribed capacity and operating constraints satisfied | PARTIAL |
+| V19 | Actuator mapping | Verified mapping between controller commands and plant inputs; quantitative tolerance TBD | PARTIAL |
 
 Additional diagnostic checks:
 
@@ -134,10 +134,10 @@ separately.
 
 | ID | Verification | Acceptance criterion | Status |
 |---|---|---|---|
-| V20 | Optimization objective | Relative objective error <= 0.1% against independent reference for a tractable test case | PENDING |
-| V21 | Hard constraints | No violations beyond documented numerical solver tolerances | PENDING |
-| V22 | Electricity cost calculation | Relative error <= 1e-6 | PENDING |
-| V23 | Computational performance | 99th percentile solution time <= 9 s; provisional | PENDING |
+| V20 | Optimization objective | Relative objective error <= 0.1% against independent reference for a tractable test case | PASS - TESTED CASE |
+| V21 | Hard constraints | No violations beyond documented numerical solver tolerances | PARTIAL |
+| V22 | Electricity cost calculation | Relative error <= 1e-6 | PASS - LOG CONSISTENCY |
+| V23 | Computational performance | 99th percentile solution time <= 9 s; provisional | NOT ASSESSED |
 
 Additional diagnostic checks:
 
@@ -260,8 +260,8 @@ closed-loop verification is completed.
 | Thermal models | V01-V08 | Completed for tested cases, with documented sampling limitation |
 | State estimation | V09-V12 | PENDING |
 | Parameter identification | V13-V15 | PENDING |
-| Heat pump model | V16-V19 | PENDING |
-| Model predictive control | V20-V23 | PENDING |
+| Heat pump model | V16-V19 | PARTIAL |
+| Model predictive control | V20-V23 | ASSESSED WITH LIMITATIONS |
 | External benchmark | B01-B06 | PENDING |
 | Physical validation | P01 | PENDING |
 
@@ -491,3 +491,31 @@ before proceeding to M4: Heat Pump Modelling.
 
 Independent benchmark validation and controller robustness
 assessment remain part of the subsequent project milestones.
+
+
+---
+
+## Final verification scope — 2027-01-02
+
+- V16: Electrical power and delivered heating consistency checked;
+  independent refrigerant-side energy accounting not completed.
+- V17: Catalogue interpolation and cross-validation investigated;
+  independent physical COP validation remains pending.
+- V18: Numerical capacity limits checked; manufacturer operating
+  envelope not independently confirmed.
+- V19: Internal heating-request mapping checked; real compressor
+  command mapping not validated.
+- V20: Independent condensed MPC objective comparison passed
+  for the tested initial optimisation problem.
+- V21: Heating limits checked; comprehensive optimisation
+  constraint and hardware safety verification remains pending.
+- V22: Electrical energy and cost logging consistency passed
+  in the original closed-loop verification.
+- V23: Formal computational performance acceptance criterion
+  has not been assessed.
+
+The revised five-case comparison passed 16/16 targeted numerical
+checks using both the private catalogue-based and illustrative datasets.
+
+This does not imply completion of all original V&V requirements
+or validation against physical hardware.

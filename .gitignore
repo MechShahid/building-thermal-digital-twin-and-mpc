@@ -43,3 +43,13 @@ Thumbs.db
 # Generated closed-loop time series
 results/closed_loop_thermostat.csv
 results/closed_loop_mpc.csv
+
+# Private manufacturer performance data
+data/carrier_30aw015_performance.csv
+
+# Private comparison results
+results/review/
+
+# Regenerable public simulation histories
+results/review_illustrative/thermostat*.csv
+results/review_illustrative/mpc*.csv

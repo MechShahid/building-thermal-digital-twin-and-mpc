@@ -18,12 +18,17 @@ class MPCController:
         T_max=21.5,
         comfort_weight=10.0,
         Q_limit_W=5000.0,
+        price_forecast=None,
     ):
 
         self.simulation = simulation
         self.dt = dt
         self.N = horizon
         self.Q_limit_W = Q_limit_W
+        self.price_forecast = (
+            electricity_price if price_forecast is None
+            else price_forecast
+        )
 
         Ad, Bd, Ed = (
             simulation.model.discrete_matrices(dt)
@@ -94,7 +99,7 @@ class MPCController:
         ])
 
         prices = np.array([
-            electricity_price(t)
+            self.price_forecast(t)
             for t in times
         ])
 

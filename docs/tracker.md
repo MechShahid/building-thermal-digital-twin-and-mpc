@@ -776,7 +776,7 @@ The original verification requirements remain unchanged.
 
 ---
 
-# Updated Overall Project Status
+# Final Overall Project Status — 2027-01-02
 
 | Milestone | Description | Status |
 |---|---|---|
@@ -784,27 +784,26 @@ The original verification requirements remain unchanged.
 | M1 | Building thermal models | COMPLETE WITH LIMITATIONS |
 | M2 | Kalman filter and state estimation | COMPLETE WITH LIMITATIONS |
 | M3 | Parameter identification and model selection | COMPLETE WITH LIMITATIONS |
-| M4 | Heat pump modelling | READY TO START |
-| M5 | Model predictive control | PENDING |
-| M6 | Independent BOPTEST benchmarking | PENDING |
+| M4 | Heat pump modelling | DEMONSTRATOR COMPLETE - PARTIAL VALIDATION |
+| M5 | Model predictive control | DEMONSTRATOR COMPLETE |
+| M6 | Independent BOPTEST benchmarking | FUTURE WORK |
 | M7 | Extended development and physical validation | FUTURE WORK |
 
-## Remaining Core Verification
+## Independent review corrections
 
-- V16: Heat pump energy accounting.
-- V17: COP model accuracy.
-- V18: Operational constraints.
-- V19: Actuator mapping.
-- V20: MPC objective verification.
-- V21: MPC constraint verification.
-- V22: Cost calculation verification.
-- V23: MPC computational performance.
+- Fairer thermostat comparison completed.
+- MPC comfort-margin investigation completed.
+- Flat-price MPC comparison completed.
+- Sixteen targeted independent checks passed.
+- Illustrative public performance dataset implemented.
+- Updated comparison figures generated.
 
-Independent benchmark tests B01-B06 remain pending.
+## Completion decision
 
-Repository consolidation and automated regression
-testing also remain outstanding.
+The simulation-based portfolio demonstrator is complete.
 
-## Next Action
+The original extended verification requirements have not all been
+satisfied. Their remaining limitations are retained in the
+verification matrix.
 
-Begin M4.1: Heat pump physics and mathematical formulation.
+Further development is outside the present demonstrator scope.

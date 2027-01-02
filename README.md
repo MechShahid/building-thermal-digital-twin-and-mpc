@@ -1,519 +1,531 @@
-# Building Thermal Digital Twin and Model Predictive Control
+# Building Thermal Digital Twin and Economic MPC
 
-A Python-based simulation and control framework for residential heat pump systems, combining reduced-order thermal modelling, Kalman state estimation, parameter identification and economic model predictive control (MPC).
+A simulation-based engineering demonstrator for residential heat pump
+control, combining physics-based thermal modelling, state estimation,
+system identification and economic model predictive control (MPC).
 
-The objective is to investigate how building thermal dynamics and time-varying electricity prices can be exploited to reduce heating costs while maintaining thermal comfort.
+**Status:** Portfolio demonstrator complete. Independent physical
+validation and production deployment remain future work.
 
 ## 1. Key Results
 
-A 48-hour synthetic closed-loop simulation compares a conventional hysteresis thermostat with an economic MPC-based heating strategy.
+A revised 48-hour synthetic comparison investigates how predictive heating
+control can balance electricity cost and thermal comfort.
 
-| Performance metric | Thermostat | MPC | Reduction |
-|---|---:|---:|---:|
-| Electricity consumption (kWh) | 46.675 | 45.659 | 2.18% |
-| Electricity cost (EUR) | 11.110 | 10.687 | 3.81% |
-| Delivered thermal energy (kWh) | 161.250 | 157.713 | 2.19% |
-| Accumulated comfort violation (K h) | 8.167 | 1.131 | 86.15% |
-| Maximum comfort violation (K) | 1.566 | 0.459 | 70.67% |
-| Peak electrical power (kW) | 1.645 | 1.638 | 0.40% |
+Using the publicly available illustrative heat pump dataset:
 
-The Kalman filter reduces indoor temperature RMSE from 0.2115 K to 0.0467 K, an improvement of approximately 78%.
+- Economic MPC with a 0.1°C internal comfort margin achieved
+  approximately 3.5% lower electricity cost than a filtered thermostat.
+- The MPC remained within the prescribed comfort band for 95.2% of
+  the simulated time.
+- Tariff-aware MPC achieved approximately 1% lower cost than an
+  otherwise equivalent flat-price MPC.
+- All 16 targeted independent numerical verification checks passed.
 
-All 21 final closed-loop numerical consistency checks passed.
+These findings are specific to the tested scenario and model assumptions.
+They are not predictions of real-world household energy savings.
 
-![Controller performance](results/demo_performance_comparison.png)
-
-These results demonstrate the potential of predictive heating control under controlled synthetic simulation conditions. They do not represent validated real-world energy savings.
+![Controller comparison](results/review_illustrative/review_performance.png)
 
 ## 2. System Architecture
 
-The framework integrates building thermal dynamics, heat pump performance, state estimation and predictive control.
-
 ```mermaid
 flowchart TD
-    A[Weather and Electricity Tariff] --> B[Economic MPC]
-    A --> D[Building Thermal Model]
-    A --> C[Heat Pump Model]
-    B --> C
-    C -->|Delivered Heat| D
-    D -->|Indoor Temperature| E[Noisy Measurement]
-    E --> F[Kalman Filter]
-    C -->|Known Heating Input| F
-    A --> F
-    F -->|Estimated Thermal States| B
-    C --> G[Energy and Cost Metrics]
-    D --> G
+    A["Outdoor temperature and electricity tariff"] --> B["Building thermal model"]
+    B --> C["Indoor temperature measurement"]
+    C --> D["Kalman state estimator"]
+    D --> E["Economic MPC"]
+    A --> E
+    F["Heat pump performance map"] --> E
+    E --> G["Requested heating power"]
+    G --> F
+    F --> B
 ```
 
-The baseline thermostat uses indoor temperature measurements and hysteresis-based on/off control.
+The software is organised into modular components for:
 
-The MPC uses estimated indoor and envelope temperatures, outdoor temperature forecasts and electricity tariffs to determine future heating demand.
+- Building thermal modelling and discretisation.
+- State estimation.
+- Thermal parameter identification.
+- Heat pump performance interpolation.
+- Thermostat and predictive control.
+- Closed-loop simulation and verification.
 
 ## 3. Building Thermal Modelling
 
-Three resistance-capacitance (RC) model structures are implemented:
+Three resistance-capacitance (RC) thermal models were implemented.
 
-| Model | Thermal states | Application |
+| Model | Thermal states | Purpose |
 |---|---|---|
-| 1R1C | Indoor temperature | Basic lumped thermal model |
-| 2R2C | Indoor and envelope temperatures | Main closed-loop demonstrator |
-| 4R3C | Indoor, envelope and floor temperatures | Higher-order thermal modelling |
+| 1R1C | Indoor temperature | Analytical and numerical reference |
+| 2R2C | Indoor and envelope temperatures | Main control demonstrator |
+| 4R3C | Indoor, envelope and floor temperatures | Higher-order model investigation |
 
-The models are derived from conservation of energy using thermal resistances and effective thermal capacitances.
+The models are derived from first-principles energy balances.
 
-### 2R2C Thermal Network
+### 2R2C governing equations
 
-```mermaid
-flowchart LR
-    Q[Heating Power] --> A[Indoor Node]
-    A ---|R_ae| E[Envelope Node]
-    E ---|R_eo| O[Outdoor Temperature]
-    A --- CA[Capacitance C_a]
-    E --- CE[Capacitance C_e]
-```
-
-The governing energy balance equations are:
+Indoor energy balance:
 
 ```math
-C_a \frac{dT_a}{dt} = Q_h-\frac{T_a-T_e}{R_{ae}}
+C_a\frac{dT_a}{dt}
+=
+Q_h-\frac{T_a-T_e}{R_{ae}}
 ```
+
+Envelope energy balance:
 
 ```math
-C_e \frac{dT_e}{dt} = \frac{T_a-T_e}{R_{ae}} - \frac{T_e-T_o}{R_{eo}}
+C_e\frac{dT_e}{dt}
+=
+\frac{T_a-T_e}{R_{ae}}
+-
+\frac{T_e-T_o}{R_{eo}}
 ```
 
-where:
+Where:
 
-- $T_a$: indoor temperature
-- $T_e$: effective envelope temperature
-- $T_o$: outdoor temperature
-- $Q_h$: delivered heating power
-- $R_{ae}$, $R_{eo}$: thermal resistances
-- $C_a$, $C_e$: effective thermal capacitances
+- T_a is indoor temperature.
+- T_e is envelope temperature.
+- T_o is outdoor temperature.
+- R represents thermal resistance in K/W.
+- C represents thermal capacitance in J/K.
+- Q_h represents delivered heating power in W.
 
-The parameters used in the main demonstrator are:
-
-| Parameter | Value | Unit |
-|---|---:|---|
-| R_ae | 0.002 | K/W |
-| R_eo | 0.003 | K/W |
-| C_a | 2.0e6 | J/K |
-| C_e | 8.0e6 | J/K |
-
-### State-Space Formulation
-
-The thermal models are expressed in continuous state-space form:
+The corresponding continuous state-space representation is:
 
 ```math
 \dot{x}=Ax+Bu+Ed
 ```
 
-```math
-y=Hx
-```
-
-For the 2R2C model:
-
-```math
-x= \begin{bmatrix} T_a\\ T_e \end{bmatrix}
-```
-
-The discrete-time formulation is:
+The discrete-time system uses exact zero-order-hold discretisation:
 
 ```math
 x_{k+1}=A_dx_k+B_du_k+E_dd_k
 ```
 
-Exact zero-order hold (ZOH) discretization is used in the integrated demonstrator.
+Forward Euler and Crank-Nicolson methods were also implemented for
+numerical convergence investigations.
 
-Forward Euler and Crank-Nicolson methods are also implemented for numerical comparison and verification.
+The 2R2C model was selected for the final demonstrator because it provides
+a transparent two-state representation, relatively well-conditioned
+identification and low computational complexity.
+
+The 4R3C model is retained for higher-order thermal modelling studies.
 
 ## 4. Kalman State Estimation
 
-A discrete linear Kalman filter estimates the internal thermal states using noisy indoor temperature measurements.
-
-The envelope temperature is treated as an unmeasured state.
+A discrete linear Kalman filter estimates the indoor and unmeasured
+envelope temperatures using noisy indoor temperature measurements.
 
 ### Prediction
 
 ```math
-\hat{x}_{k|k-1} = A_d\hat{x}_{k-1|k-1} +B_du_{k-1} +E_dd_{k-1}
+\hat{x}_{k|k-1}
+=
+A_d\hat{x}_{k-1|k-1}
++B_du_{k-1}
++E_dd_{k-1}
 ```
 
 ```math
-P_{k|k-1} = A_dP_{k-1|k-1}A_d^T+Q
+P_{k|k-1}
+=
+A_dP_{k-1|k-1}A_d^T+Q
 ```
 
-### Measurement Update
+### Measurement correction
 
 ```math
-K_k= P_{k|k-1}H^T (HP_{k|k-1}H^T+R)^{-1}
+K_k
+=
+P_{k|k-1}H^T
+\left(HP_{k|k-1}H^T+R\right)^{-1}
 ```
 
 ```math
-\hat{x}_{k|k} = \hat{x}_{k|k-1} + K_k(y_k-H\hat{x}_{k|k-1})
+\hat{x}_{k|k}
+=
+\hat{x}_{k|k-1}
++
+K_k\left(y_k-H\hat{x}_{k|k-1}\right)
 ```
 
-The covariance update uses the Joseph formulation for numerical robustness.
+The Joseph covariance update is used for numerical reliability.
 
-Observability and controllability analysis are implemented for the thermal model structures.
+For the revised matched-model simulation, the indoor estimation RMSE
+was approximately 0.0275 K and the envelope estimation RMSE approximately
+0.0892 K.
 
-### Estimation Performance
+The corresponding open-loop prediction errors were approximately
+0.4428 K and 0.4790 K.
 
-| Quantity | RMSE (K) |
-|---|---:|
-| Noisy indoor measurement | 0.2115 |
-| Estimated indoor temperature | 0.0467 |
-| Estimated envelope temperature | 0.1161 |
-
-![Kalman filter estimation](results/demo_kalman_estimation.png)
-
-The initial envelope temperature estimate differs from the true simulated state by 2 K. The Kalman filter progressively corrects this error using indoor temperature measurements and known model inputs.
+These results apply to the tested synthetic conditions and initial-state
+error. The simulated plant does not contain process noise.
 
 ## 5. Thermal Parameter Identification
 
-An offline parameter identification framework estimates thermal resistances and capacitances from temperature measurements and known heating inputs.
-
-The identification problem is formulated as constrained nonlinear least squares:
+Thermal resistances and capacitances were estimated using constrained
+nonlinear least squares.
 
 ```math
-\theta^* = \arg\min_{\theta} \sum_{k=1}^{N} \left( T_{a,k}^{\mathrm{meas}} - T_{a,k}^{\mathrm{pred}}(\theta) \right)^2
+\theta^*
+=
+\arg\min_{\theta}
+\sum_{k=1}^{N}
+\left(
+T_{a,k}^{meas}
+-
+T_{a,k}^{pred}(\theta)
+\right)^2
 ```
 
-The implementation includes:
+The identification framework includes:
 
-- Positive parameter bounds.
-- Logarithmic parameter scaling.
-- Hidden initial-state estimation.
-- Multi-start optimization.
-- Chronological training and validation datasets.
-- Jacobian-based identifiability diagnostics.
-- AIC and BIC model comparison.
+- Noise-free parameter recovery.
+- Noisy synthetic observations.
+- Multistart optimisation.
+- Parameter uncertainty assessment.
+- Training and held-out validation.
+- Model complexity and prediction-error comparison.
 
-Synthetic identification experiments demonstrate parameter recovery under ideal conditions and investigate practical identifiability under measurement noise.
+Noise-free recovery was successful for the tested initialisation.
+Practical identifiability deteriorated for the 4R3C model under noisy
+conditions.
 
-Higher-order models can improve predictive accuracy while introducing greater parameter uncertainty.
-
-The parameter identification module is implemented and evaluated separately. Online parameter adaptation is not yet integrated into the closed-loop demonstrator.
+Accurate temperature prediction does not necessarily imply unique
+or physically accurate parameter estimates.
 
 ## 6. Heat Pump Performance Modelling
 
-Heat pump performance is represented using manufacturer catalogue data for the Carrier 30AWH015 heat pump family.
-
-The performance map interpolates heating capacity and coefficient of performance (COP) as functions of:
-
-- Outdoor air temperature.
-- Supply water temperature.
-- Catalogue operating load points.
-
-The integrated demonstrator uses nominal COP:
+A bilinear performance map represents heating capacity and coefficient
+of performance as functions of outdoor and supply-water temperatures.
 
 ```math
-COP=\frac{Q_h}{P_{el}}
+COP=f(T_o,T_s)
 ```
+
+Electrical power is calculated from delivered thermal power:
 
 ```math
 P_{el}=\frac{Q_h}{COP}
 ```
 
-Electrical energy consumption is calculated as:
+Electrical energy over a simulation interval is:
 
 ```math
-E_{el,k} = \frac{P_{el,k}\Delta t}{3.6\times10^6}
+E_{el,k}
+=
+\frac{P_{el,k}\Delta t}{3.6\times10^6}
 ```
 
-where electrical power is expressed in watts, time in seconds and energy in kWh.
+Here, electrical power is expressed in watts, time in seconds and
+electrical energy in kWh.
 
-A separate, more detailed heat pump model supports:
+Two datasets are supported:
 
-- Minimum, nominal and maximum operating points.
-- Piecewise-linear electrical power interpolation.
-- Idealized cycling below minimum heating capacity.
-- Heating capacity saturation.
-- Operating regime identification.
+| Dataset | Purpose |
+|---|---|
+| Illustrative performance map | Public reproducible demonstration |
+| Private Carrier catalogue-based map | Manufacturer-data engineering investigation |
 
-The simplified nominal-COP representation is retained in the main MPC demonstrator to maintain a transparent convex optimization problem.
+The public dataset contains synthetic, illustrative values. It is not
+manufacturer test data and does not represent a validated commercial
+heat pump.
 
-## 7. Heating Control Strategies
+The detailed operational model includes part-load interpolation and
+capacity saturation. The simplified closed-loop model uses nominal
+COP and ideal continuous heating modulation.
 
-### Conventional Thermostat
+## 7. Economic Model Predictive Control
 
-The baseline controller uses hysteresis-based on/off heating control.
+The controller calculates an optimal heating schedule over a 24-hour
+prediction horizon.
 
-- Temperature setpoint: 21.0 degrees C.
-- Deadband: 1.0 K.
-- Maximum heating power: 5 kW.
-
-Heating is activated below the lower threshold and deactivated above the upper threshold.
-
-### Economic Model Predictive Control
-
-The MPC predicts future building temperatures over a 24-hour horizon and optimizes the heating schedule using forecast electricity prices and outdoor temperatures.
-
-The objective minimizes electricity cost and penalizes thermal comfort violations:
+The optimisation objective combines electricity cost and a quadratic
+thermal comfort penalty:
 
 ```math
-\min_{q,s} \sum_{k=0}^{N-1} \left[ p_k\frac{q_k\Delta t_h}{COP_k} + \lambda s_k^2 \right]
+J=
+\sum_{k=0}^{N-1}
+\left(
+p_k\frac{q_k\Delta t_h}{COP_k}
++
+\lambda s_k^2
+\right)
 ```
 
-where:
+Where:
 
-- $q_k$: heating power in kW.
-- $p_k$: electricity price in EUR/kWh.
-- $\Delta t_h$: control interval in hours.
-- $COP_k$: forecast nominal heat pump COP.
-- $s_k$: nonnegative comfort slack variable.
-- $\lambda$: comfort penalty weight.
+- p_k is the electricity tariff in EUR/kWh.
+- q_k is requested thermal power in kW.
+- Delta t_h is the prediction interval in hours.
+- s_k is the thermal comfort slack variable.
+- lambda is the comfort penalty weight.
 
-Subject to the discrete building dynamics:
-
-```math
-x_{k+1} = A_dx_k+B_d(1000q_k)+E_dd_k
-```
-
-Heating capacity constraints:
+Heating power is constrained:
 
 ```math
 0\leq q_k\leq q_{max,k}
 ```
 
-Soft thermal comfort constraints:
+Temperature comfort is represented by soft constraints:
 
 ```math
-T_{min}-s_k \leq T_{a,k+1} \leq T_{max}+s_k
+T_{min}-s_k\leq T_{a,k}\leq T_{max}+s_k
 ```
 
-```math
-s_k\geq0
-```
+The model is formulated using CVXPY and solved with OSQP as a convex
+quadratic programme.
 
-With forecast COP and electricity prices treated as known parameters, the optimization is a convex quadratic programming problem.
+Only the first optimised heating action is applied. The optimisation
+is repeated at the next control interval.
 
-The controller is implemented using CVXPY and the OSQP solver.
+## 8. Revised Simulation Configuration
 
-Only the first optimized heating action is applied before the optimization is repeated using updated state estimates.
-
-## 8. Simulation Configuration
-
-| Setting | Value |
+| Parameter | Value |
 |---|---|
+| Plant and controller model | 2R2C |
 | Simulation duration | 48 hours |
-| Building simulation time step | 5 minutes |
-| Kalman filter time step | 5 minutes |
-| Controller update interval | 15 minutes |
+| Plant simulation interval | 1 minute |
+| Thermostat control interval | 1 minute |
+| MPC control interval | 15 minutes |
 | MPC prediction horizon | 24 hours |
-| Prediction intervals | 96 |
-| Comfort range | 20.5 to 21.5 degrees C |
-| Maximum heating power | 5 kW |
-| Supply water temperature | 35 degrees C |
-| Measurement noise standard deviation | 0.2 K |
+| Maximum requested heating power | 5 kW |
+| Thermostat setpoint | 21°C |
+| Evaluation comfort band | 20.5–21.5°C |
+| MPC comfort margin | 0.1°C in the revised cases |
+| Supply-water temperature | 35°C |
+| Indoor sensor noise standard deviation | 0.2 K |
 | Random seed | 2027 |
-| Comfort penalty weight | 10 |
+| Initial true indoor/envelope temperatures | 20°C / 15°C |
 
-Both controllers use identical initial building states, outdoor temperatures, electricity tariffs and measurement noise sequences.
+All five cases use the same plant, weather profile, actual electricity
+tariff, initial conditions and sensor noise sequence.
 
-The weather and tariff profiles are synthetic and repeat every 24 hours.
+Two thermostat cases distinguish raw measurement control from
+Kalman-filtered measurement control.
+
+The flat-price MPC uses an average electricity price of approximately
+0.24792 EUR/kWh in its optimisation. Its actual operating cost is still
+evaluated using the dynamic electricity tariff.
 
 ## 9. Closed-Loop Results
 
-### Thermal Comfort
+### Public illustrative dataset
 
-![Thermal comfort comparison](results/demo_thermal_comfort.png)
+| Controller | Electricity (kWh) | Cost (EUR) | Mean indoor (°C) | Comfort time (%) | Violation (K h) |
+|---|---:|---:|---:|---:|---:|
+| Raw thermostat | 48.4703 | 11.5586 | 20.9594 | 94.06 | 0.2358 |
+| Filtered thermostat | 48.5570 | 11.5963 | 21.0017 | 91.84 | 0.1783 |
+| Original MPC | 47.0988 | 11.1042 | 20.5744 | 52.50 | 0.6438 |
+| MPC with margin | 47.4059 | 11.1928 | 20.6677 | 95.21 | 0.1609 |
+| Flat-price MPC with margin | 47.1833 | 11.3041 | 20.5946 | 97.99 | 0.1499 |
 
-The MPC substantially reduces the amplitude of indoor temperature oscillations and the accumulated severity of comfort violations.
+![Temperature, heating schedule and tariff](results/review_illustrative/review_temperature_heating.png)
 
-| Comfort metric | Thermostat | MPC |
-|---|---:|---:|
-| Mean indoor temperature (C) | 20.889 | 20.579 |
-| Minimum indoor temperature (C) | 18.934 | 20.041 |
-| Maximum indoor temperature (C) | 22.464 | 21.592 |
-| Time within comfort range (%) | 52.78 | 44.27 |
-| Accumulated violation (K h) | 8.167 | 1.131 |
+### Engineering interpretation
 
-The MPC frequently operates near the lower comfort boundary. Consequently, it produces smaller temperature violations but spends less time strictly within the specified comfort range.
+The original MPC operated close to the lower comfort boundary, making
+it sensitive to small estimation and prediction errors.
 
-This illustrates the importance of evaluating both the duration and magnitude of comfort violations.
+Introducing a 0.1°C internal comfort margin improved time within the
+evaluation comfort band from 52.5% to approximately 95.2%, with a
+small increase in electricity cost.
 
-### Tariff-Aware Heating
+The dynamic-price MPC achieved lower electricity cost than the
+flat-price MPC despite consuming slightly more electrical energy.
+This demonstrates the contribution of tariff-aware heating decisions
+in the tested scenario.
 
-![Heating schedule](results/demo_heating_schedule.png)
+The dynamic-price MPC also operated at a lower mean indoor temperature
+than the filtered thermostat. Consequently, the overall cost difference
+cannot be attributed solely to tariff-aware load shifting.
 
-The MPC adjusts heating demand in response to future electricity prices.
+The terminal thermal states also differ between controllers, and the
+comparison does not impose equal terminal stored thermal energy.
 
-Preheating during lower-price periods allows the building's thermal mass to store energy and reduce heating demand during expensive periods.
+### Private catalogue-based comparison
 
-### Energy Consumption and Operating Cost
+The private dataset produced approximately 3.5% lower electricity
+cost for MPC with margin compared with the filtered thermostat.
 
-![Cumulative energy and cost](results/demo_energy_cost.png)
+The dynamic-price MPC cost approximately 1% less than the
+flat-price MPC with margin.
 
-Over the 48-hour simulation, the MPC-based strategy achieves:
-
-- 2.18% lower electricity consumption.
-- 3.81% lower electricity cost.
-- 86.15% lower accumulated comfort violation.
-
-The energy-weighted average electricity price is also lower for MPC, indicating improved timing of electricity consumption.
+The private catalogue is not distributed with this repository.
+The illustrative and catalogue-based results are kept separate.
 
 ## 10. Verification and Validation
 
-The framework includes numerical verification and synthetic benchmark experiments covering:
+The project follows a structured engineering verification approach.
 
-| Component | Verification approach |
+| Verification area | Assessment |
 |---|---|
-| Thermal models | Analytical solutions, steady states and energy balances |
-| Numerical integration | Temporal convergence and discretization comparisons |
-| State estimation | Synthetic state recovery and consistency diagnostics |
-| Parameter identification | Parameter recovery and identifiability analysis |
-| Heat pump maps | Catalogue reproduction and interpolation checks |
-| Heat pump model | Capacity limits and operating regime checks |
-| Closed-loop simulation | Numerical consistency and scenario equivalence |
+| Governing energy balances | Verified numerically |
+| Analytical equilibrium | Passed in tested cases |
+| Temporal convergence | Expected numerical orders recovered |
+| Exact ZOH | Verified against reference solutions |
+| Thermal stability | Verified for tested parameters |
+| Observability and controllability | Evaluated |
+| Kalman statistical consistency | Assessed under matched-model assumptions |
+| Parameter identification | Investigated with known synthetic parameters |
+| Practical identifiability | Limitations observed for higher-order models |
+| Heat pump performance interpolation | Numerically verified |
+| Physical system validation | Pending |
 
-The final integrated demonstrator passed all 21 closed-loop consistency checks:
+### Independent closed-loop verification
 
-| Verification category | Passed |
+The revised demonstrator includes four targeted independent checks.
+
+| Check | Number passed |
 |---|---:|
-| Thermostat simulation | 8/8 |
-| MPC simulation | 8/8 |
-| Common simulation conditions | 5/5 |
-| Total | 21/21 |
+| Thermal energy balance and independently reconstructed state prediction | 5/5 |
+| Heat pump capacity and electrical power consistency | 5/5 |
+| Kalman estimation versus open-loop prediction | 5/5 |
+| Independently formulated MPC optimisation | 1/1 |
+| Total | 16/16 |
 
-The checks include:
+For the public illustrative dataset, the relative difference between
+the original and independently condensed MPC objective functions was
+approximately 1.0e-6.
 
-- Simulation completeness.
-- Finite numerical values.
-- Heating power constraints.
-- Nonnegative electrical power.
-- Electrical energy consistency.
-- Electricity cost consistency.
-- Thermal state continuity.
-- Identical weather, tariffs, measurement noise and initial conditions.
+The original 21 closed-loop logging and scenario consistency checks
+are retained as historical verification results. They are not equivalent
+to independent verification of the full physical model or controller.
 
-The detailed report is available in:
+Earlier failed or conditional tests remain documented in the
+verification reports.
 
-[Closed-loop verification report](results/closed_loop_verification.csv)
+Detailed documentation:
 
-Earlier component-level assessments also identify limitations related to sampling resolution, hidden-state estimation, parameter identifiability and heat pump interpolation accuracy.
-
-Numerical verification and synthetic benchmark testing should not be confused with physical validation against measured residential data.
+- [Engineering decisions](docs/decisions.md)
+- [Project tracker](docs/tracker.md)
+- [Verification matrix](docs/vv_matrix.md)
+- [Verification report](docs/vv_report.md)
 
 ## 11. Repository Structure
 
 ```text
 building-thermal-digital-twin-and-mpc/
-|
-|-- src/
-|   |-- thermal/
-|   |-- estimation/
-|   |-- identification/
-|   |-- heatpump/
-|   |-- control/
-|
-|-- examples/
-|   |-- run_closed_loop.py
-|   |-- compare_controllers.py
-|   |-- verify_closed_loop.py
-|
-|-- data/
-|-- docs/
-|-- results/
-|-- README.md
+├── data/
+│   └── illustrative_heat_pump.csv
+├── docs/
+├── examples/
+│   ├── run_review_comparison.py
+│   ├── verify_review_comparison.py
+│   ├── plot_review_comparison.py
+│   └── other verification scripts
+├── results/
+│   └── review_illustrative/
+├── src/
+│   ├── thermal/
+│   ├── estimation/
+│   ├── identification/
+│   ├── heatpump/
+│   └── control/
+├── requirements.txt
+├── pyproject.toml
+└── README.md
 ```
-
-The repository contains additional component-level verification scripts and supporting technical documentation.
 
 ## 12. Installation and Execution
 
-### Requirements
-
-- Python 3
-- NumPy
-- SciPy
-- Pandas
-- Matplotlib
-- CVXPY
-- OSQP
-
-### Environment Setup
+Use a compatible Python 3.12 or newer environment.
 
 ```bash
+git clone https://github.com/MechShahid/building-thermal-digital-twin-and-mpc.git
+
+cd building-thermal-digital-twin-and-mpc
+
 python3 -m venv .venv
+
 source .venv/bin/activate
 
-python -m pip install numpy scipy pandas matplotlib cvxpy osqp
+pip install -r requirements.txt
 ```
 
-Run the following commands from the repository root.
-
-**Data prerequisite:** The manufacturer-derived file `data/carrier_30aw015_performance.csv` is currently retained locally pending redistribution review. A fresh clone requires this file before the heat pump simulations can run. The existing demonstration figures and summary reports can be viewed without it.
-
-### Run the Closed-Loop Simulation
+Run the public illustrative demonstration:
 
 ```bash
-python -m examples.run_closed_loop
+export HEATPUMP_DATA_FILE=data/illustrative_heat_pump.csv
+
+python -m examples.run_review_comparison \
+    && python -m examples.verify_review_comparison \
+    && python -m examples.plot_review_comparison
 ```
 
-### Generate Performance Metrics and Figures
+Generated outputs are saved in:
 
-```bash
-python -m examples.compare_controllers
+```text
+results/review_illustrative/
 ```
 
-### Run Final Verification
+The private catalogue file is optional. When available locally, it may
+be selected explicitly using the `HEATPUMP_DATA_FILE` environment
+variable. Without an explicit selection, the simulation uses the
+private catalogue if present, otherwise the illustrative dataset.
 
-```bash
-python -m examples.verify_closed_loop
-```
-
-Simulation outputs, comparison metrics, verification reports and figures are saved in the `results/` directory.
+Manufacturer-specific calibration and verification scripts require
+the relevant original catalogue data.
 
 ## 13. Current Limitations
 
-This project is an independent simulation-based engineering demonstrator.
+This project is a simulation-based digital twin prototype and does
+not represent a deployed residential control product.
 
-The following limitations define its current scope:
+The principal limitations are:
 
-- Synthetic weather, electricity tariffs and temperature measurements.
-- Matching thermal model structures and parameters in the simulated plant and controller.
-- Perfect knowledge of future weather and electricity tariffs.
-- Fixed thermal parameters during closed-loop operation.
-- Fixed heat pump supply water temperature.
-- Simplified nominal COP and ideal heating power modulation.
-- No explicit startup, standby, defrost or auxiliary power dynamics.
-- Soft comfort constraints allow small temperature violations.
-- Different measurement processing between the thermostat and MPC strategies.
-- No terminal thermal energy matching constraint.
+- No live building telemetry or independent measured building data.
+- Matched plant, estimator and controller models.
+- Perfect outdoor-temperature and electricity-price forecasts.
+- Synthetic sensor noise but no simulated plant process noise.
+- Fixed supply-water temperature.
+- Simplified direct heat input into the indoor thermal state.
+- No solar or internal heat gains.
+- Ideal modulation, including requests below the physical minimum
+  heat pump capacity.
+- No explicit compressor cycling, defrost, standby or start-up losses.
+- One random seed for the revised controller comparison.
+- No production embedded deployment or solver-failure fallback.
+- No equal terminal-energy constraint in the controller comparison.
 
-The thermostat finishes the simulation with approximately 0.778 kWh more stored thermal energy than the MPC case. This difference is reported separately and is not included in an assumed electricity cost correction.
-
-The reported savings therefore reflect the complete simulated control strategies, including differences in temperature trajectories and terminal thermal states.
+These limitations define the scope within which the numerical
+results should be interpreted.
 
 ## 14. Future Development
 
-Potential extensions include:
+- Independent benchmark or measured-data validation.
+- Robustness assessment under model mismatch and forecast uncertainty.
+- Online thermal parameter adaptation using field telemetry.
+- Hydronic heating and realistic compressor operation.
+- Hardware-aware control, safety and embedded implementation.
 
-- Calibration using measured residential temperature and heat pump data.
-- Online thermal parameter adaptation.
-- Independent plant benchmarking using BOPTEST.
-- Forecast uncertainty and model mismatch assessment.
-- Detailed heat pump operating constraints.
-- Improved comfort and terminal-state treatment.
-
-These extensions are outside the scope of the current demonstrator.
+These extensions are deliberately outside the scope of the current
+portfolio demonstrator.
 
 ## 15. Technical Skills Demonstrated
 
-- Physics-based reduced-order modelling.
-- Heat transfer and thermal energy balances.
-- Numerical integration and state-space modelling.
-- Kalman filtering and hidden-state estimation.
-- Nonlinear parameter identification.
-- Convex optimization and model predictive control.
-- Heat pump performance modelling.
-- Scientific Python programming.
-- Numerical verification and reproducible simulation.
+- First-principles thermal modelling.
+- Reduced-order physical systems.
+- Continuous and discrete state-space modelling.
+- Numerical discretisation and convergence analysis.
+- Kalman state estimation.
+- Constrained nonlinear parameter identification.
+- Heat pump performance interpolation.
+- Convex optimisation and economic MPC.
+- Python scientific programming.
+- Engineering verification and technical documentation.
 
 ## Project Status
 
-The integrated simulation-based demonstrator is complete.
+The simulation-based portfolio demonstrator is complete.
 
-This is an independent portfolio project developed to demonstrate engineering capabilities in residential thermal digital twins, heat pump modelling, state estimation and predictive heating control. It is not affiliated with or developed on behalf of any heat pump manufacturer.
+The earlier controller comparison was revised following an independent
+technical review, addressing thermostat sampling, measurement
+comparability, tariff-awareness interpretation, comfort margin,
+independent verification and public reproducibility.
+
+The project is an independent engineering portfolio contribution.
+It is not affiliated with or developed on behalf of any heat pump
+manufacturer.

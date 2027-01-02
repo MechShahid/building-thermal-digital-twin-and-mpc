@@ -380,3 +380,31 @@ M3 engineering decisions are documented.
 
 The project can proceed to M4: Heat Pump Modelling
 after updating the project tracker.
+
+
+---
+
+## Final Demonstrator Decisions — 2027-01-02
+
+The final simulation-based demonstrator uses the 2R2C model.
+
+The 4R3C model remains available for higher-order investigations,
+but the 2R2C model was selected for its simpler state representation,
+better practical identifiability and transparent control formulation.
+
+The revised comparison uses:
+
+- One-minute plant simulation and thermostat operation.
+- Fifteen-minute MPC operation.
+- Raw and Kalman-filtered thermostat baselines.
+- A 0.1 K internal MPC comfort margin.
+- A flat-price MPC reference.
+
+The illustrative dataset supports public reproducibility.
+The private catalogue-based dataset is excluded from Git.
+
+These decisions supersede earlier model-selection and demonstrator
+implementation decisions where they conflict with the final scope.
+
+Real-world validation, online adaptation and embedded deployment
+remain future work.
